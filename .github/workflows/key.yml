@@ -1,8 +1,12 @@
-name: Generate and Save Android Keystore
+name: Generate Android Keystore (No Token)
 
 on:
   workflow_dispatch:
     inputs:
+      store_password:
+        description: 'Keystore & Key Password (min 6 characters)'
+        required: true
+        type: string
       dname:
         description: 'Certificate Info (e.g., CN=Your Name, O=Your Org, C=IN)'
         required: true
@@ -10,12 +14,10 @@ on:
         type: string
 
 jobs:
-  setup-signing:
+  generate:
     runs-on: ubuntu-latest
-    env:
-      KEYSTORE_PWD: hello1you1wanna1use1camera1hehe
     steps:
-      - name: Generate Keystore (.jks)
+      - name: Generate Keystore & Base64 File
         run: |
           keytool -genkeypair -v \
             -keystore my-upload-key.jks \
@@ -24,22 +26,16 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -alias upload \
-            -storepass "$KEYSTORE_PWD" \
-            -keypass "$KEYSTORE_PWD" \
+            -storepass "${{ github.event.inputs.store_password }}" \
+            -keypass "${{ github.event.inputs.store_password }}" \
             -dname "${{ github.event.inputs.dname }}"
+          base64 -w 0 my-upload-key.jks > keystore_base64.txt
 
-      - name: Encode Keystore and Save Secrets to Repo
-        env:
-          GH_TOKEN: ${{ secrets.SETUP_PAT }}
-        run: |
-          KEYSTORE_B64=$(base64 -w 0 my-upload-key.jks)
-          gh secret set KEYSTORE_BASE64 --body "$KEYSTORE_B64" --repo "${{ github.repository }}"
-          gh secret set STORE_PASSWORD --body "$KEYSTORE_PWD" --repo "${{ github.repository }}"
-          gh secret set KEY_PASSWORD --body "$KEYSTORE_PWD" --repo "${{ github.repository }}"
-
-      - name: Upload Keystore Backup Artifact
+      - name: Upload Keystore & Base64
         uses: actions/upload-artifact@v4
         with:
-          name: upload-keystore-backup
-          path: my-upload-key.jks
-          retention-days: 5
+          name: android-signing-files
+          path: |
+            my-upload-key.jks
+            keystore_base64.txt
+          retention-days: 1
