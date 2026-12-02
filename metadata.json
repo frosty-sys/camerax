@@ -1,0 +1,6 @@
+{
+  "name": "Camera",
+  "description": "Fast, minimal Google Pixel-style DSLR camera with manual exposure, focus, ISO, shutter speed, white balance, RAW (DNG) capture, Astrophotography multi-frame stacking, Super Steady video, and multi-lens support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Camera</string>
+    <string name="mode_add_me">Add Me</string>
+    <string name="mode_long_exposure">Long Exposure</string>
+    <string name="mode_action_pan">Action Pan</string>
+    <string name="mode_portrait">Portrait</string>
+    <string name="mode_photo">Photo</string>
+    <string name="mode_night_sight">Night Sight</string>
+    <string name="mode_panorama">Panorama</string>
+    <string name="mode_video">Video</string>
+    <string name="mode_slow_mo">Slow Motion</string>
+    <string name="mode_timelapse">Time Lapse</string>
+    <string name="pro_controls_title">Pro Controls</string>
+    <string name="quick_settings_title">Camera Settings</string>
+    <string name="more_settings">More settings</string>
+    <string name="permission_camera_rationale">Camera access is required to capture photos, RAW DNG files, Astrophotography exposures, and videos.</string>
+    <string name="grant_permissions">Grant Camera Access</string>
+    <string name="switch_camera">Switch camera</string>
+    <string name="shutter_button">Shutter button</string>
+    <string name="gallery_preview">Gallery preview</string>
+    <string name="pro_sliders">Pro DSLR manual controls</string>
+    <string name="quick_settings">Quick settings</string>
+</resources>
