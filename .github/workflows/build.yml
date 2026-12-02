@@ -1,5 +1,4 @@
 name: Build Signed Android APK
-
 on:
   push:
     branches: [ main, master ]
@@ -35,24 +34,30 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      - name: Configure Release Signing Keystore
-        id: signing
+      - name: Ensure .env exists for Secrets Gradle Plugin
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+
+      - name: Build Release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Align & Sign Release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "Using repository signing keystore from GitHub Secrets."
             echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
-            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
           else
-            echo "GitHub signing secrets not configured; generating a release signing keystore for this build."
-            GENERATED_PASS="$(openssl rand -hex 16)"
-            echo "::add-mask::$GENERATED_PASS"
+            echo "GitHub signing secrets not configured; generating a temporary keystore."
+            STORE_PASSWORD="$(openssl rand -hex 16)"
+            KEY_PASSWORD="$STORE_PASSWORD"
+            echo "::add-mask::$STORE_PASSWORD"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_FILE" \
               -storetype JKS \
@@ -60,34 +65,35 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -alias upload \
-              -storepass "$GENERATED_PASS" \
-              -keypass "$GENERATED_PASS" \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
               -dname "CN=Android Release, OU=Mobile, O=App, L=Mountain View, ST=CA, C=US"
-            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
-            echo "STORE_PASSWORD=$GENERATED_PASS" >> "$GITHUB_ENV"
-            echo "KEY_PASSWORD=$GENERATED_PASS" >> "$GITHUB_ENV"
           fi
 
-      - name: Ensure .env exists for Secrets Gradle Plugin
-        run: |
-          if [ ! -f .env ] && [ -f .env.example ]; then
-            cp .env.example .env
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)"
+          RAW_APK="$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)"
+
+          if [ -z "$RAW_APK" ]; then
+            echo "ERROR: No APK found in app/build/outputs/apk/release"
+            exit 1
           fi
 
-      - name: Build Signed Release APK
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+          "$BUILD_TOOLS/zipalign" -p -f 4 "$RAW_APK" aligned-release.apk
 
-      - name: Verify APK Signature
-        run: |
-          APK_PATH="app/build/outputs/apk/release/app-release.apk"
-          test -f "$APK_PATH"
-          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          "$APKSIGNER" verify --verbose "$APK_PATH"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-key-alias upload \
+            --ks-pass "pass:$STORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out app-release-signed.apk \
+            aligned-release.apk
+
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs app-release-signed.apk
 
       - name: Upload Signed APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-release-signed-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app-release-signed.apk
           if-no-files-found: error
           retention-days: 30
