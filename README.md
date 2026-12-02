@@ -200,6 +200,4 @@ Contributions, bug reports, and feature requests are welcome.
 * [Request a feature](https://www.google.com/search?q=https://github.com/frosty-sys/camerax/issues/new)
 * [View open pull requests](https://www.google.com/search?q=https://github.com/frosty-sys/camerax/pulls)
 
-```
 
-```
